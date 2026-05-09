@@ -1,0 +1,871 @@
+<!DOCTYPE html><script type="application/json" id="cowork-artifact-meta">
+{
+  "name": "Panoramas Santiago 2 Semanas",
+  "schemaVersion": 1,
+  "description": "Dashboard interactivo de panoramas culturales y entretención en Santiago para las próximas 2 semanas (9-23 mayo 2026). Incluye conciertos, teatro, stand-up, cine, exposiciones y ferias gastronómicas. Permite marcar eventos como favoritos/asistidos/descartados; las marcas persisten localmente y construyen un perfil de gustos que destaca eventos similares con un badge \"Para ti\"."
+}
+</script>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Panoramas Santiago — Próximas 2 Semanas</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    margin: 0; padding: 0;
+    background: #f7f7f5;
+    color: #1a1a1a;
+    line-height: 1.45;
+  }
+  .container { max-width: 1180px; margin: 0 auto; padding: 24px; }
+  header.page-head {
+    display: flex; justify-content: space-between; align-items: flex-end;
+    flex-wrap: wrap; gap: 16px; margin-bottom: 18px;
+  }
+  h1 { font-size: 26px; margin: 0 0 4px 0; letter-spacing: -0.01em; }
+  .subtitle { color: #6b6b6b; font-size: 14px; margin: 0; }
+  .stats-bar {
+    display: flex; gap: 12px; flex-wrap: wrap;
+    background: white; padding: 12px 16px; border-radius: 12px;
+    border: 1px solid #e7e5e0; margin-bottom: 16px;
+  }
+  .stat { font-size: 13px; color: #4a4a4a; }
+  .stat strong { color: #1a1a1a; font-weight: 600; }
+  .controls {
+    background: white; border: 1px solid #e7e5e0; border-radius: 12px;
+    padding: 14px 16px; margin-bottom: 18px;
+    display: grid; grid-template-columns: 2fr 1fr; gap: 14px;
+  }
+  @media (max-width: 720px) { .controls { grid-template-columns: 1fr; } }
+  .search-input {
+    width: 100%; padding: 9px 12px; border: 1px solid #d6d3cc;
+    border-radius: 8px; font-size: 14px; background: #fafaf8;
+  }
+  .filter-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .filter-label { font-size: 12px; color: #6b6b6b; margin-right: 4px; }
+  .chip {
+    padding: 5px 11px; border-radius: 999px; border: 1px solid #d6d3cc;
+    background: #fafaf8; font-size: 12.5px; cursor: pointer;
+    user-select: none; transition: all 0.15s;
+  }
+  .chip:hover { background: #f0ede5; }
+  .chip.active { background: #1a1a1a; color: white; border-color: #1a1a1a; }
+  .layout { display: grid; grid-template-columns: 1fr 280px; gap: 18px; }
+  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+  .events-grid { display: grid; gap: 12px; }
+  .event-card {
+    background: white; border: 1px solid #e7e5e0; border-radius: 12px;
+    padding: 14px 16px; display: grid; grid-template-columns: 1fr auto;
+    gap: 12px; transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .event-card:hover { border-color: #c7c4ba; box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
+  .event-card.starred { border-left: 4px solid #d4a017; }
+  .event-card.dismissed { opacity: 0.45; }
+  .event-card.attended { border-left: 4px solid #2d8659; }
+  .event-card.recommended { background: linear-gradient(to right, #fff8e7, white 30%); }
+  .event-title { font-size: 16px; font-weight: 600; margin: 0 0 4px 0; }
+  .event-meta { font-size: 13px; color: #6b6b6b; display: flex; flex-wrap: wrap; gap: 10px; }
+  .event-meta span { display: inline-flex; align-items: center; gap: 4px; }
+  .event-tag {
+    display: inline-block; font-size: 11px; padding: 2px 8px;
+    background: #f0ede5; border-radius: 4px; color: #4a4a4a;
+    margin-top: 6px; margin-right: 4px;
+  }
+  .event-tag.cat-musica { background: #e8e4f7; color: #4a3d8c; }
+  .event-tag.cat-teatro { background: #fde4e4; color: #8c3d3d; }
+  .event-tag.cat-cine { background: #e0eef9; color: #2d5a87; }
+  .event-tag.cat-cultura { background: #e7f3e6; color: #2d6b34; }
+  .event-tag.cat-gastro { background: #fbe9d4; color: #8a5520; }
+  .event-tag.cat-clasica { background: #f0e8f7; color: #5c3d8c; }
+  .event-tag.cat-deporte { background: #dce8fc; color: #1a3a7a; }
+  .event-actions { display: flex; flex-direction: column; gap: 5px; align-items: flex-end; }
+  .btn {
+    padding: 5px 10px; font-size: 12px; border: 1px solid #d6d3cc;
+    border-radius: 6px; background: white; cursor: pointer;
+    color: #4a4a4a; min-width: 80px; text-align: center;
+  }
+  .btn:hover { background: #f0ede5; }
+  .btn.active.star { background: #d4a017; color: white; border-color: #d4a017; }
+  .btn.active.dismiss { background: #b85c5c; color: white; border-color: #b85c5c; }
+  .btn.active.attend { background: #2d8659; color: white; border-color: #2d8659; }
+  .btn-link {
+    font-size: 12px; color: #2d5a87; text-decoration: none;
+    border: 1px solid #d6d3cc; padding: 5px 10px; border-radius: 6px;
+    background: white; min-width: 80px; text-align: center;
+  }
+  .btn-link:hover { background: #f0ede5; }
+  .sidebar {
+    background: white; border: 1px solid #e7e5e0; border-radius: 12px;
+    padding: 16px; height: fit-content; position: sticky; top: 16px;
+  }
+  .sidebar h3 { font-size: 14px; margin: 0 0 12px 0; letter-spacing: -0.005em; }
+  .sidebar h4 { font-size: 12px; color: #6b6b6b; margin: 14px 0 6px 0; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+  .pref-bar { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 12.5px; }
+  .pref-bar-name { flex: 1; color: #4a4a4a; }
+  .pref-bar-track { width: 70px; height: 6px; background: #f0ede5; border-radius: 3px; overflow: hidden; }
+  .pref-bar-fill { height: 100%; background: #d4a017; }
+  .pref-empty { font-size: 12.5px; color: #9a9a9a; font-style: italic; }
+  .empty-state { text-align: center; padding: 40px; color: #9a9a9a; font-size: 14px; }
+  .footer-note {
+    margin-top: 22px; padding: 14px 16px; background: #fdfbf3;
+    border: 1px solid #e7e0bc; border-radius: 10px;
+    font-size: 12.5px; color: #6b5500;
+  }
+  .reset-link {
+    background: none; border: none; color: #b85c5c; cursor: pointer;
+    font-size: 11.5px; text-decoration: underline; padding: 0; margin-top: 8px;
+  }
+  .date-badge {
+    background: #1a1a1a; color: white; padding: 2px 8px;
+    border-radius: 4px; font-size: 11px; font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+  .date-badge.today { background: #b85c5c; }
+  .date-badge.tomorrow { background: #d4a017; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header class="page-head">
+    <div>
+      <h1>Panoramas Santiago — Próximas 2 Semanas</h1>
+      <p class="subtitle">Cartelera del 9 al 23 de mayo de 2026 · Marca tus favoritos para mejorar futuras búsquedas</p>
+    </div>
+  </header>
+
+  <div class="stats-bar">
+    <div class="stat"><strong id="stat-total">0</strong> eventos</div>
+    <div class="stat"><strong id="stat-starred">0</strong> ⭐ marcados</div>
+    <div class="stat"><strong id="stat-attended">0</strong> ✓ asistidos</div>
+    <div class="stat" id="stat-rec-wrap" style="display:none;"><strong id="stat-rec">0</strong> recomendados para ti</div>
+  </div>
+
+  <div class="controls">
+    <input type="text" class="search-input" id="search" placeholder="Buscar por nombre, lugar, artista...">
+    <div class="filter-row">
+      <span class="filter-label">Estado:</span>
+      <span class="chip active" data-state="all">Todos</span>
+      <span class="chip" data-state="pending">Sin marcar</span>
+      <span class="chip" data-state="starred">⭐ Favoritos</span>
+      <span class="chip" data-state="hide-dismissed">Ocultar descartados</span>
+    </div>
+  </div>
+
+  <div class="controls" style="grid-template-columns: 1fr;">
+    <div class="filter-row">
+      <span class="filter-label">Categorías:</span>
+      <span class="chip cat-chip active" data-cat="all">Todas</span>
+      <span class="chip cat-chip" data-cat="deporte">⚽ Deporte</span>
+      <span class="chip cat-chip" data-cat="clasica">🎼 Clásica/Ópera/Ballet</span>
+      <span class="chip cat-chip" data-cat="musica">Música</span>
+      <span class="chip cat-chip" data-cat="teatro">Teatro/Stand-up</span>
+      <span class="chip cat-chip" data-cat="cine">Cine</span>
+      <span class="chip cat-chip" data-cat="cultura">Cultura</span>
+      <span class="chip cat-chip" data-cat="gastro">Gastronomía/Ferias</span>
+    </div>
+  </div>
+
+  <div class="layout">
+    <div class="events-grid" id="events-grid"></div>
+
+    <aside class="sidebar">
+      <h3>Tu perfil de gustos</h3>
+      <p class="subtitle" style="font-size:12px; margin:0 0 8px 0;">Aprende de los eventos que marcas con ⭐ o ✓</p>
+
+      <h4>Categorías favoritas</h4>
+      <div id="prof-categories"><p class="pref-empty">Aún no marcas eventos.</p></div>
+
+      <h4>Lugares preferidos</h4>
+      <div id="prof-venues"><p class="pref-empty">—</p></div>
+
+      <h4>Etiquetas frecuentes</h4>
+      <div id="prof-tags"><p class="pref-empty">—</p></div>
+
+      <button class="reset-link" id="reset-btn">Borrar mis marcas</button>
+    </aside>
+  </div>
+
+  <div class="footer-note">
+    <strong>¿Cómo se actualiza?</strong> Pídele a Claude "actualiza la parrilla de panoramas" cuando quieras refrescar la lista. Tus marcas se guardan localmente y persisten entre sesiones — Claude las usará para priorizar mejor en próximas búsquedas.
+  </div>
+</div>
+
+<script>
+const EVENTS = [
+  // ── DEPORTE ───────────────────────────────────────────────────────
+  {
+    id: "u-de-chile-copa-liga-10",
+    title: "Copa de la Liga: Unión La Calera vs U. de Chile",
+    date: "2026-05-10",
+    time: "17:30",
+    venue: "Por confirmar",
+    category: "deporte",
+    price: "Variable",
+    tags: ["fútbol", "U de Chile", "Copa de la Liga", "azules"],
+    link: "https://www.espn.com/soccer/team/fixtures/_/id/4139/universidad-de-chile",
+    description: "La U visita a Unión La Calera en la Copa de la Liga 2026. Verificar horario y estadio en ESPN o canal oficial."
+  },
+  {
+    id: "u-de-chile-liga-17",
+    title: "Liga Primera: Cobresal vs U. de Chile",
+    date: "2026-05-17",
+    time: "15:00",
+    venue: "Estadio El Cobre, El Salvador",
+    category: "deporte",
+    price: "Variable",
+    tags: ["fútbol", "U de Chile", "Liga Primera", "azules", "visita"],
+    link: "https://www.espn.com/soccer/team/fixtures/_/id/4139/universidad-de-chile",
+    description: "La U visita a Cobresal en el norte por el campeonato nacional. Partido de la Liga de Primera División 2026."
+  },
+  {
+    id: "u-de-chile-liga-23",
+    title: "Liga Primera: U. de Chile vs O'Higgins",
+    date: "2026-05-23",
+    time: "17:30",
+    venue: "Estadio Nacional, Santiago",
+    category: "deporte",
+    price: "Variable",
+    tags: ["fútbol", "U de Chile", "Liga Primera", "azules", "local"],
+    link: "https://www.espn.com/soccer/team/fixtures/_/id/4139/universidad-de-chile",
+    description: "La U recibe a O'Higgins en el Estadio Nacional por el campeonato nacional."
+  },
+  // ── CLÁSICA / ÓPERA / BALLET ──────────────────────────────────────
+  {
+    id: "opera-la-boheme",
+    title: "Ópera: La Bohème (Puccini)",
+    date: "2026-05-09",
+    endDate: "2026-05-18",
+    time: "19:00",
+    venue: "Teatro Municipal de Santiago",
+    category: "clasica",
+    price: "Variable (ticketera.municipal.cl)",
+    tags: ["ópera", "Puccini", "soprano", "Cristina Gallardo-Domâs", "Yaritza Véliz"],
+    link: "https://municipal.cl/espectaculos/la-boheme-2026/",
+    description: "Primera producción de la temporada 2026 del Municipal. Dirige Cristina Gallardo-Domâs; la soprano chilena Yaritza Véliz encarna a Mimì. Funciones del 9 al 18 de mayo."
+  },
+  {
+    id: "sonatas-beethoven-10",
+    title: "Sonatas Beethoven — Ciclo de Piano",
+    date: "2026-05-10",
+    endDate: "2026-05-12",
+    time: "19:00",
+    venue: "Teatro Municipal de Santiago",
+    category: "clasica",
+    price: "Variable (ticketera.municipal.cl)",
+    tags: ["piano", "música clásica", "Beethoven", "recital"],
+    link: "https://municipal.cl/espectaculos/",
+    description: "Ciclo de sonatas de Beethoven interpretadas en el Municipal. Funciones el 10 y 12 de mayo."
+  },
+  // ── GASTRONOMÍA ───────────────────────────────────────────────────
+  {
+    id: "bierfest-2026",
+    title: "Bierfest Santiago 2026",
+    date: "2026-05-09",
+    time: "12:00",
+    venue: "Parque Padre Hurtado",
+    category: "gastro",
+    price: "Entrada paga",
+    tags: ["cerveza artesanal", "festival", "música en vivo", "petfriendly"],
+    link: "https://www.elperiodista.cl/2026/05/bierfest-santiago-2026-guia-completa-con-horarios-entradas-bandas-y-cervezas-para-no-perderte-el-festival/",
+    description: "26 cervecerías artesanales, gastronomía y música chilena en vivo. Niños hasta 10 años entran gratis."
+  },
+  {
+    id: "mercado-gourmet-mayo",
+    title: "Mercado Gourmet — Edición Mayo (Argentina & México)",
+    date: "2026-05-15",
+    endDate: "2026-05-17",
+    time: "11:00",
+    venue: "Casa de la Cultura de Ñuñoa",
+    category: "gastro",
+    price: "Gratuito",
+    tags: ["gastronomía", "feria", "artesanía", "música en vivo", "gratis"],
+    link: "https://www.elmostrador.cl/revista-jengibre/panoramas/2026/04/16/mercado-gourmet-la-feria-gastronomica-en-santiago-que-podras-disfrutar-todo-el-ano/",
+    description: "Feria gastronómica mensual con propuestas culinarias locales e internacionales. En mayo los países invitados son Argentina y México. Vie-Sáb 11-21h / Dom 11-20h, entrada libre."
+  },
+  // ── MÚSICA POPULAR ────────────────────────────────────────────────
+  {
+    id: "jonas-brothers-10",
+    title: "Jonas Brothers",
+    date: "2026-05-10",
+    time: "21:00",
+    venue: "Movistar Arena",
+    category: "musica",
+    price: "Desde $52.990 (PuntoTicket)",
+    tags: ["pop", "internacional", "arena", "Greetings From Tour"],
+    link: "https://www.puntoticket.com/jonas-brothers-live-scl-2026",
+    description: "Primera fecha de los Jonas Brothers en Santiago, celebrando 20 años de carrera con su gira 'Greetings From Your Hometown'."
+  },
+  {
+    id: "jonas-brothers-11",
+    title: "Jonas Brothers (segunda fecha)",
+    date: "2026-05-11",
+    time: "21:00",
+    venue: "Movistar Arena",
+    category: "musica",
+    price: "Desde $52.990 (PuntoTicket)",
+    tags: ["pop", "internacional", "arena", "Greetings From Tour"],
+    link: "https://www.puntoticket.com/jonas-brothers-live-scl-2026",
+    description: "Segunda fecha de los Jonas Brothers en Movistar Arena. Quedan entradas en piso general y piso frontal."
+  },
+  {
+    id: "ryan-castro-13",
+    title: "Ryan Castro",
+    date: "2026-05-13",
+    time: "21:00",
+    venue: "Movistar Arena",
+    category: "musica",
+    price: "Variable",
+    tags: ["reggaeton", "urbano", "internacional", "arena"],
+    link: "https://www.puntoticket.com/todos",
+    description: "El cantante colombiano de música urbana llega al Movistar Arena con sus éxitos."
+  },
+  {
+    id: "mon-laferte-14",
+    title: "Mon Laferte",
+    date: "2026-05-14",
+    time: "21:00",
+    venue: "Movistar Arena",
+    category: "musica",
+    price: "Variable",
+    tags: ["nacional", "pop rock", "arena", "Chile"],
+    link: "https://www.puntoticket.com/todos",
+    description: "Primera fecha en Santiago de la gira de Mon Laferte. La artista nacional regresa a los grandes escenarios."
+  },
+  {
+    id: "martin-garrix-15",
+    title: "Martin Garrix",
+    date: "2026-05-15",
+    time: "22:00",
+    venue: "Movistar Arena",
+    category: "musica",
+    price: "Variable",
+    tags: ["EDM", "electrónica", "DJ", "internacional", "arena"],
+    link: "https://www.puntoticket.com/todos",
+    description: "El DJ holandés más popular del mundo llega a Santiago con su espectacular show audiovisual."
+  },
+  {
+    id: "air-supply-16",
+    title: "Air Supply",
+    date: "2026-05-16",
+    time: "21:00",
+    venue: "Movistar Arena",
+    category: "musica",
+    price: "Variable",
+    tags: ["pop", "soft rock", "internacional", "clásicos", "arena"],
+    link: "https://www.movistararena.cl/",
+    description: "El dúo australiano de soft rock regresa a Santiago con sus inconfundibles baladas y clásicos de los 80."
+  },
+  {
+    id: "mon-laferte-19",
+    title: "Mon Laferte (segunda fecha)",
+    date: "2026-05-19",
+    time: "21:00",
+    venue: "Movistar Arena",
+    category: "musica",
+    price: "Variable",
+    tags: ["nacional", "pop rock", "arena", "Chile"],
+    link: "https://www.puntoticket.com/todos",
+    description: "Segunda fecha de Mon Laferte en el Movistar Arena por alta demanda."
+  },
+  {
+    id: "natalia-lafourcade-22",
+    title: "Natalia Lafourcade",
+    date: "2026-05-22",
+    time: "21:00",
+    venue: "Movistar Arena",
+    category: "musica",
+    price: "Variable",
+    tags: ["folk", "pop", "mexicana", "internacional", "arena"],
+    link: "https://www.puntoticket.com/todos",
+    description: "La cantautora mexicana ganadora del Grammy Latino trae su gira a Santiago con su característico sonido folk-pop."
+  },
+  // ── TEATRO ───────────────────────────────────────────────────────
+  {
+    id: "parecido-a-la-felicidad",
+    title: "Parecido a la Felicidad",
+    date: "2026-05-09",
+    endDate: "2026-05-16",
+    time: "19:30",
+    venue: "Teatro Mori Bellavista",
+    category: "teatro",
+    price: "$$",
+    tags: ["teatro", "Alejandro Sieveking", "Mori", "drama"],
+    link: "https://teatromori.com/cartelera",
+    description: "Obra de Alejandro Sieveking con Giordano Rossi, Margarita Larraín, Diego Ruiz y Sebastián Ramírez. Última semana en cartelera."
+  },
+  {
+    id: "las-aristocratas-mori",
+    title: "Las Aristócratas",
+    date: "2026-05-09",
+    endDate: "2026-05-23",
+    time: "20:00",
+    venue: "Teatro Mori Recoleta",
+    category: "teatro",
+    price: "$$",
+    tags: ["teatro", "comedia", "Mori", "elenco femenino"],
+    link: "https://teatromori.com/cartelera",
+    description: "Con Luz Jiménez, Claudia Pérez, Sigrid Alegría, Tamara Ferreira, Pascale Zelaya y Daniela Gala. En cartelera del 8 al 24 de mayo."
+  },
+  {
+    id: "felipe-avello-13",
+    title: "Felipe Avello — Stand-up",
+    date: "2026-05-13",
+    time: "21:00",
+    venue: "Teatro Mori Recoleta",
+    category: "teatro",
+    price: "$$",
+    tags: ["stand-up", "comedia", "humor", "Mori"],
+    link: "https://teatromori.com/cartelera",
+    description: "Una de las fechas de Felipe Avello en Mori Recoleta durante mayo. El comediante también presenta los días 5 y 7 de mayo."
+  },
+  {
+    id: "pretty-woman-musical",
+    title: "Pretty Woman: El Musical",
+    date: "2026-05-09",
+    endDate: "2026-05-23",
+    time: "19:30",
+    venue: "Teatro Municipal de Las Condes",
+    category: "teatro",
+    price: "$$",
+    tags: ["musical", "Broadway", "comedia romántica"],
+    link: "https://telonticket.cl/obra/pretty-woman-el-musical/",
+    description: "El clásico de Hollywood convertido en gran musical. Funciones regulares jueves a domingo."
+  },
+  {
+    id: "hamlet-multitud",
+    title: "Hamlet Multitud",
+    date: "2026-05-09",
+    endDate: "2026-05-23",
+    time: "19:30",
+    venue: "Teatro UC",
+    category: "teatro",
+    price: "$$",
+    tags: ["Shakespeare", "teatro contemporáneo", "clásico adaptado"],
+    link: "https://telonticket.cl/obra/hamlet-multitud/",
+    description: "Versión contemporánea del Hamlet de Shakespeare. Funciones de jueves a domingo en Teatro UC."
+  },
+  {
+    id: "las-brujas-de-salem",
+    title: "Las Brujas de Salem",
+    date: "2026-05-09",
+    endDate: "2026-05-23",
+    time: "19:30",
+    venue: "Cementerio General",
+    category: "teatro",
+    price: "$$",
+    tags: ["Arthur Miller", "teatro site-specific", "experiencia inmersiva"],
+    link: "https://telonticket.cl/obra/las-brujas-de-salem/",
+    description: "Montaje de Arthur Miller en el escenario único del Cementerio General. Una experiencia teatral inmersiva."
+  },
+  {
+    id: "donde-viven-barbaros",
+    title: "Donde Viven los Bárbaros",
+    date: "2026-05-09",
+    endDate: "2026-05-23",
+    time: "19:00",
+    venue: "Teatro Finis Terrae",
+    category: "teatro",
+    price: "$$",
+    tags: ["teatro", "drama", "nacional"],
+    link: "https://telonticket.cl/obra/donde-viven-los-barbaros/",
+    description: "Obra dramática nacional en cartelera en Teatro Finis Terrae."
+  },
+  {
+    id: "la-mantis-religiosa",
+    title: "La Mantis Religiosa",
+    date: "2026-05-09",
+    endDate: "2026-05-23",
+    time: "20:00",
+    venue: "Teatro UC",
+    category: "teatro",
+    price: "$$",
+    tags: ["teatro", "drama", "comedia"],
+    link: "https://telonticket.cl/obra/la-mantis-religiosa-2/",
+    description: "Obra de la cartelera estable del Teatro UC. Funciones de jueves a domingo."
+  },
+  {
+    id: "los-puentes-de-madison",
+    title: "Los Puentes de Madison",
+    date: "2026-05-09",
+    endDate: "2026-05-23",
+    time: "20:00",
+    venue: "Teatro Mori Parque Arauco",
+    category: "teatro",
+    price: "$$",
+    tags: ["musical", "drama romántico", "adaptación"],
+    link: "https://telonticket.cl/obra/los-puentes-de-madison/",
+    description: "Adaptación musical del clásico de Robert James Waller. En cartelera en Mori Parque Arauco."
+  },
+  {
+    id: "matucana100-teatro",
+    title: "Teatro + danza + ciencias cognitivas",
+    date: "2026-05-14",
+    endDate: "2026-05-23",
+    time: "20:00",
+    venue: "Matucana 100",
+    category: "teatro",
+    price: "$$",
+    tags: ["teatro contemporáneo", "danza", "experimental"],
+    link: "https://www.m100.cl/programacion/teatro/",
+    description: "Montaje que mezcla teatro, danza y ciencias cognitivas. Del 14 al 24 de mayo en Matucana 100."
+  },
+  {
+    id: "proyecto-villa",
+    title: "Proyecto Villa",
+    date: "2026-05-14",
+    endDate: "2026-05-23",
+    time: "19:00",
+    venue: "Centro Gabriela Mistral (GAM)",
+    category: "teatro",
+    price: "$$",
+    tags: ["teatro", "derechos humanos", "memoria"],
+    link: "https://telonticket.cl/obra/proyecto-villa/",
+    description: "Obra de teatro sobre memoria y derechos humanos en cartelera en el GAM. Funciones de jueves a domingo."
+  },
+  {
+    id: "bano-a-bano",
+    title: "Baño a Baño",
+    date: "2026-05-14",
+    endDate: "2026-05-23",
+    time: "19:30",
+    venue: "Teatro Nacional Chileno — Sala Antonio Varas",
+    category: "teatro",
+    price: "$$",
+    tags: ["teatro", "comedia", "Teatro Nacional"],
+    link: "https://telonticket.cl/obra/bano-a-bano/",
+    description: "Comedia en la Sala Antonio Varas del Teatro Nacional Chileno. Funciones de jueves a domingo."
+  },
+  {
+    id: "robot-ecos",
+    title: "Robot: Ecos Neurodivergentes",
+    date: "2026-05-14",
+    endDate: "2026-05-23",
+    time: "19:30",
+    venue: "Matucana 100",
+    category: "teatro",
+    price: "$$",
+    tags: ["teatro", "neurodiversidad", "experimental", "danza"],
+    link: "https://telonticket.cl/obra/robot-ecos-neurodivergentes/",
+    description: "Exploración escénica sobre la neurodiversidad. Obra en Matucana 100."
+  },
+  {
+    id: "cerebro-gam",
+    title: "Cerebro",
+    date: "2026-05-16",
+    endDate: "2026-05-23",
+    time: "19:00",
+    venue: "Centro Gabriela Mistral (GAM)",
+    category: "teatro",
+    price: "$$",
+    tags: ["teatro", "ciencia", "monólogo"],
+    link: "https://telonticket.cl/obra/cerebro/",
+    description: "Obra que explora el funcionamiento del cerebro humano. En cartelera en el GAM."
+  },
+  {
+    id: "de-los-andes-a-los-alpes",
+    title: "De los Andes a los Alpes",
+    date: "2026-05-22",
+    endDate: "2026-05-23",
+    time: "20:00",
+    venue: "Teatro Oriente",
+    category: "teatro",
+    price: "$$",
+    tags: ["teatro-música", "internacional", "biodiversidad"],
+    link: "https://telonticket.cl/obra/de-los-andes-a-los-alpes/",
+    description: "Espectáculo que fusiona música y teatro en un viaje entre los Andes y los Alpes. Teatro Oriente."
+  },
+  // ── CINE ─────────────────────────────────────────────────────────
+  {
+    id: "santiago-wild-cierre",
+    title: "Festival Santiago Wild — funciones finales",
+    date: "2026-05-09",
+    endDate: "2026-05-17",
+    time: "Varios horarios",
+    venue: "CEINA / Mori Vitacura / CC La Moneda",
+    category: "cine",
+    price: "Pago + cartelera online gratis",
+    tags: ["documental", "naturaleza", "festival", "internacional", "gratis online"],
+    link: "https://santiagowild.com/",
+    description: "Festival de cine de naturaleza más grande de Latinoamérica. Más de 30 actividades, estrenos como 'Yanuni' (DiCaprio), 'Ocean' (Attenborough) y 'Cecil'. También gratis en streaming."
+  },
+  {
+    id: "festival-cine-europeo",
+    title: "Festival de Cine Europeo — Edición 28",
+    date: "2026-05-12",
+    endDate: "2026-05-17",
+    time: "15:30",
+    venue: "Cineteca Nacional de Chile",
+    category: "cine",
+    price: "Variable",
+    tags: ["cine europeo", "festival", "Cineteca Nacional", "UE", "internacional"],
+    link: "https://www.cultura.gob.cl/agendacultural/festival-de-cine-europeo-2026-anuncia-su-edicion-28-en-la-cineteca-nacional-de-chile/",
+    description: "Edición 28 del festival con 28 películas europeas recientes (2023-2025). Inauguración el 12 de mayo en la Sala Alicia Vega con panel sobre industrias creativas Europa-Chile."
+  },
+  // ── CULTURA ──────────────────────────────────────────────────────
+  {
+    id: "gam-programacion",
+    title: "Programación GAM mayo",
+    date: "2026-05-09",
+    endDate: "2026-05-23",
+    time: "Varios horarios",
+    venue: "Centro Gabriela Mistral (GAM)",
+    category: "cultura",
+    price: "Variable",
+    tags: ["teatro", "danza", "exposiciones", "cultura"],
+    link: "https://gam.cl/es/gam26/",
+    description: "Decenas de obras y espectáculos en las salas y espacios del GAM. Ver calendario completo en su sitio."
+  },
+  {
+    id: "mnba-cartelera",
+    title: "Exposiciones — Museo Nacional de Bellas Artes",
+    date: "2026-05-09",
+    endDate: "2026-05-23",
+    time: "10:00 - 18:50",
+    venue: "Museo Nacional de Bellas Artes",
+    category: "cultura",
+    price: "Gratuito",
+    tags: ["exposición", "museo", "arte", "gratis"],
+    link: "https://www.mnba.gob.cl/cartelera",
+    description: "Cartelera permanente y temporal del MNBA. Consultar exposiciones vigentes en su sitio. Entrada gratuita todos los días."
+  }
+];
+
+const STORAGE_KEY = "panoramas-santiago-marks-v1";
+const FILTERS_KEY = "panoramas-santiago-filters-v1";
+
+const CAT_LABELS = {
+  deporte: "Deporte",
+  clasica: "Clásica/Ópera/Ballet",
+  musica: "Música",
+  teatro: "Teatro/Stand-up",
+  cine: "Cine",
+  cultura: "Cultura",
+  gastro: "Gastronomía/Ferias"
+};
+
+let marks = loadMarks();
+let filters = loadFilters();
+
+function loadMarks() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; }
+  catch { return {}; }
+}
+function saveMarks() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(marks));
+}
+function loadFilters() {
+  try {
+    return JSON.parse(localStorage.getItem(FILTERS_KEY)) || { state: "all", cat: "all", q: "" };
+  } catch { return { state: "all", cat: "all", q: "" }; }
+}
+function saveFilters() {
+  localStorage.setItem(FILTERS_KEY, JSON.stringify(filters));
+}
+
+function getMark(id) { return marks[id] || null; }
+function setMark(id, val) {
+  if (val === null) delete marks[id];
+  else marks[id] = val;
+  saveMarks();
+  render();
+}
+
+function buildProfile() {
+  const liked = Object.entries(marks)
+    .filter(([_, v]) => v === "star" || v === "attend")
+    .map(([id]) => EVENTS.find(e => e.id === id))
+    .filter(Boolean);
+  const cats = {}, venues = {}, tags = {};
+  liked.forEach(e => {
+    cats[e.category] = (cats[e.category] || 0) + 1;
+    venues[e.venue] = (venues[e.venue] || 0) + 1;
+    (e.tags || []).forEach(t => { tags[t] = (tags[t] || 0) + 1; });
+  });
+  return { liked, cats, venues, tags };
+}
+
+function isRecommended(event, profile) {
+  if (!profile.liked.length) return false;
+  const mark = getMark(event.id);
+  if (mark) return false;
+  let score = 0;
+  if (profile.cats[event.category]) score += 2;
+  if (profile.venues[event.venue]) score += 2;
+  (event.tags || []).forEach(t => { if (profile.tags[t]) score += 1; });
+  return score >= 2;
+}
+
+function formatDate(iso, end) {
+  const d = new Date(iso + "T12:00:00");
+  const today = new Date("2026-05-09T12:00:00");
+  const days = Math.round((d - today) / 86400000);
+  const dayNames = ["Dom","Lun","Mar","Mié","Jue","Vie","Sáb"];
+  const dayNum = d.getDate();
+  const monthNames = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+  let label = `${dayNames[d.getDay()]} ${dayNum} ${monthNames[d.getMonth()]}`;
+  let badge = "";
+  if (days === 0) badge = "today";
+  else if (days === 1) badge = "tomorrow";
+  if (end && end !== iso) {
+    const e = new Date(end + "T12:00:00");
+    label += ` — ${e.getDate()} ${monthNames[e.getMonth()]}`;
+  }
+  return { label, badge };
+}
+
+function render() {
+  const profile = buildProfile();
+  const grid = document.getElementById("events-grid");
+  grid.innerHTML = "";
+
+  const q = (filters.q || "").toLowerCase().trim();
+  const filtered = EVENTS.filter(e => {
+    if (filters.cat !== "all" && e.category !== filters.cat) return false;
+    const mk = getMark(e.id);
+    if (filters.state === "starred" && mk !== "star") return false;
+    if (filters.state === "pending" && mk !== null) return false;
+    if (filters.state === "hide-dismissed" && mk === "dismiss") return false;
+    if (q) {
+      const hay = `${e.title} ${e.venue} ${(e.tags||[]).join(" ")} ${e.description||""}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  }).sort((a,b) => a.date.localeCompare(b.date));
+
+  let recCount = 0;
+  filtered.forEach(e => {
+    const mk = getMark(e.id);
+    const rec = isRecommended(e, profile);
+    if (rec) recCount++;
+    const dateInfo = formatDate(e.date, e.endDate);
+    const card = document.createElement("div");
+    card.className = "event-card" +
+      (mk === "star" ? " starred" : "") +
+      (mk === "dismiss" ? " dismissed" : "") +
+      (mk === "attend" ? " attended" : "") +
+      (rec ? " recommended" : "");
+    card.innerHTML = `
+      <div>
+        <div style="display:flex; gap:8px; align-items:center; margin-bottom:5px; flex-wrap:wrap;">
+          <span class="date-badge ${dateInfo.badge}">${dateInfo.label}${e.time ? " · " + e.time : ""}</span>
+          ${rec ? '<span class="event-tag" style="background:#fff1cc; color:#7a5a00; margin:0;">Para ti</span>' : ""}
+        </div>
+        <p class="event-title">${e.title}</p>
+        <div class="event-meta">
+          <span>📍 ${e.venue}</span>
+          <span>💰 ${e.price}</span>
+        </div>
+        <p style="font-size:13px; color:#4a4a4a; margin:8px 0 4px 0;">${e.description || ""}</p>
+        <div>
+          <span class="event-tag cat-${e.category}">${CAT_LABELS[e.category]}</span>
+          ${(e.tags||[]).map(t => `<span class="event-tag">${t}</span>`).join("")}
+        </div>
+      </div>
+      <div class="event-actions">
+        <button class="btn star ${mk==='star'?'active':''}" data-action="star" data-id="${e.id}">⭐ Interesa</button>
+        <button class="btn attend ${mk==='attend'?'active':''}" data-action="attend" data-id="${e.id}">✓ Asistí</button>
+        <button class="btn dismiss ${mk==='dismiss'?'active':''}" data-action="dismiss" data-id="${e.id}">❌ Descartar</button>
+        <a class="btn-link" href="${e.link}" target="_blank" rel="noopener">↗ Sitio</a>
+      </div>
+    `;
+    grid.appendChild(card);
+  });
+
+  if (!filtered.length) {
+    grid.innerHTML = '<div class="empty-state">No hay eventos que coincidan con los filtros.</div>';
+  }
+
+  // Stats
+  document.getElementById("stat-total").textContent = EVENTS.length;
+  document.getElementById("stat-starred").textContent = Object.values(marks).filter(v => v === "star").length;
+  document.getElementById("stat-attended").textContent = Object.values(marks).filter(v => v === "attend").length;
+  if (recCount > 0) {
+    document.getElementById("stat-rec-wrap").style.display = "";
+    document.getElementById("stat-rec").textContent = recCount;
+  } else {
+    document.getElementById("stat-rec-wrap").style.display = "none";
+  }
+
+  // Profile sidebar
+  const profCats = document.getElementById("prof-categories");
+  const profVenues = document.getElementById("prof-venues");
+  const profTags = document.getElementById("prof-tags");
+  if (!profile.liked.length) {
+    profCats.innerHTML = '<p class="pref-empty">Aún no marcas eventos.</p>';
+    profVenues.innerHTML = '<p class="pref-empty">—</p>';
+    profTags.innerHTML = '<p class="pref-empty">—</p>';
+  } else {
+    profCats.innerHTML = renderBars(profile.cats, k => CAT_LABELS[k] || k);
+    profVenues.innerHTML = renderBars(profile.venues, k => k, 5);
+    profTags.innerHTML = renderBars(profile.tags, k => k, 6);
+  }
+
+  // Hook up buttons
+  grid.querySelectorAll(".btn[data-action]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const id = btn.dataset.id, action = btn.dataset.action;
+      const cur = getMark(id);
+      setMark(id, cur === action ? null : action);
+    });
+  });
+}
+
+function renderBars(obj, labelFn, max=5) {
+  const entries = Object.entries(obj).sort((a,b) => b[1]-a[1]).slice(0, max);
+  const top = entries[0]?.[1] || 1;
+  return entries.map(([k, n]) => `
+    <div class="pref-bar">
+      <span class="pref-bar-name">${labelFn(k)}</span>
+      <div class="pref-bar-track"><div class="pref-bar-fill" style="width:${(n/top*100)}%"></div></div>
+      <span style="font-size:11px; color:#6b6b6b; min-width:14px; text-align:right;">${n}</span>
+    </div>
+  `).join("");
+}
+
+// Filter UI
+document.querySelectorAll(".chip[data-state]").forEach(chip => {
+  chip.addEventListener("click", () => {
+    document.querySelectorAll(".chip[data-state]").forEach(c => c.classList.remove("active"));
+    chip.classList.add("active");
+    filters.state = chip.dataset.state;
+    saveFilters();
+    render();
+  });
+  if (chip.dataset.state === filters.state) {
+    document.querySelectorAll(".chip[data-state]").forEach(c => c.classList.remove("active"));
+    chip.classList.add("active");
+  }
+});
+document.querySelectorAll(".cat-chip").forEach(chip => {
+  chip.addEventListener("click", () => {
+    document.querySelectorAll(".cat-chip").forEach(c => c.classList.remove("active"));
+    chip.classList.add("active");
+    filters.cat = chip.dataset.cat;
+    saveFilters();
+    render();
+  });
+  if (chip.dataset.cat === filters.cat) {
+    document.querySelectorAll(".cat-chip").forEach(c => c.classList.remove("active"));
+    chip.classList.add("active");
+  }
+});
+document.getElementById("search").value = filters.q || "";
+document.getElementById("search").addEventListener("input", (e) => {
+  filters.q = e.target.value;
+  saveFilters();
+  render();
+});
+document.getElementById("reset-btn").addEventListener("click", () => {
+  if (confirm("¿Borrar todas tus marcas (favoritos, asistidos, descartados)?")) {
+    marks = {};
+    saveMarks();
+    render();
+  }
+});
+
+render();
+</script>
+</body>
+</html>
